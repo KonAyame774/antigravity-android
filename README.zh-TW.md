@@ -151,6 +151,7 @@ antigravity-android/
 ├── customize.sh                      # 模組安裝腳本、裝置名稱設定與音量鍵切換
 ├── module.prop                       # 模組中繼資訊
 ├── service.sh                        # 開機啟動腳本（KernelSU/Magisk/APatch）
+├── uninstall.sh                      # 移除時清理模組腳本、鎖檔與 ~/.bashrc 區塊（保留 agy 與 ~/.gemini）
 ├── README.md
 ├── README.zh-TW.md
 ├── README.zh-CN.md
@@ -160,7 +161,7 @@ antigravity-android/
 若要從原始碼打包成可刷入的模組 ZIP：
 
 ```bash
-zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
+zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh uninstall.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
 ```
 
 ---

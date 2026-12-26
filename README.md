@@ -151,6 +151,7 @@ antigravity-android/
 ├── customize.sh                      # Module installer, hostname setup, volume-key toggle
 ├── module.prop                       # Module metadata
 ├── service.sh                        # Boot-time launcher (KernelSU/Magisk/APatch)
+├── uninstall.sh                      # Cleans up module scripts, locks, and ~/.bashrc block (keeps agy & ~/.gemini)
 ├── README.md
 ├── README.zh-TW.md
 ├── README.zh-CN.md
@@ -160,7 +161,7 @@ antigravity-android/
 To package a flashable module zip directly from a clean checkout:
 
 ```bash
-zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
+zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh uninstall.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
 ```
 
 ---

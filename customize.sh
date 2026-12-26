@@ -227,6 +227,7 @@ fi
 
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 set_perm "$MODPATH/service.sh" 0 0 0755
+[ -f "$MODPATH/uninstall.sh" ] && set_perm "$MODPATH/uninstall.sh" 0 0 0755
 
 # 8. 刷入完成前詢問是否立即於背景開啟 Remote Control (僅於開機狀態的安裝環境詢問)
 _choose_vol_key() {

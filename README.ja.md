@@ -151,6 +151,7 @@ antigravity-android/
 ├── customize.sh                      # インストーラー、ホスト名設定、音量キートグル
 ├── module.prop                       # モジュールメタデータ
 ├── service.sh                        # 起動時スクリプト（KernelSU/Magisk/APatch）
+├── uninstall.sh                      # アンインストール時にスクリプト・ロック・~/.bashrc ブロックを削除（agy と ~/.gemini は保持）
 ├── README.md
 ├── README.zh-TW.md
 ├── README.zh-CN.md
@@ -160,7 +161,7 @@ antigravity-android/
 ソースからフラッシュ可能なモジュール ZIP を作成するには：
 
 ```bash
-zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
+zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh uninstall.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
 ```
 
 ---

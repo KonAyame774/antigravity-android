@@ -151,6 +151,7 @@ antigravity-android/
 ├── customize.sh                      # 模块安装脚本、设备名配置与音量键切换
 ├── module.prop                       # 模块元数据
 ├── service.sh                        # 开机启动脚本（KernelSU/Magisk/APatch）
+├── uninstall.sh                      # 卸载时清理模块脚本、锁文件与 ~/.bashrc 区块（保留 agy 与 ~/.gemini）
 ├── README.md
 ├── README.zh-TW.md
 ├── README.zh-CN.md
@@ -160,7 +161,7 @@ antigravity-android/
 如需从源码打包可刷入的模块 ZIP：
 
 ```bash
-zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
+zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh uninstall.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
 ```
 
 ---
