@@ -247,10 +247,10 @@ agy_msg() {
     case "$_k" in
         module_desc)
             case "$_lang" in
-                zh-TW) _fmt='讓 Antigravity CLI 在 Android 上於開機後自動以 root 啟動 Remote Control，支援固定裝置名稱、Termux/glibc 環境補全、~/.gemini 權限與 SELinux 即時同步、重啟空白對話與離線實例自動清理、四語切換及刷入音量鍵開關。' ;;
-                zh-CN) _fmt='让 Antigravity CLI 在 Android 上开机自动以 root 启动 Remote Control，支持固定设备名称、Termux/glibc 环境补全、~/.gemini 权限与 SELinux 实时同步、重启空白对话与离线实例自动清理、四语切换及刷入音量键开关。' ;;
-                ja)    _fmt='Android 起動時に Antigravity CLI の Remote Control を root で自動起動し、端末固定ホスト名設定、Termux/glibc 環境補完、~/.gemini 権限と SELinux の即時同期、起動時の空会話・古い接続の自動整理、4言語切替、導入時の音量キー開閉に対応します。' ;;
-                *)     _fmt='Runs Antigravity CLI Remote Control as root on Android at boot with a fixed device hostname, auto Termux/glibc provisioning, live ~/.gemini permission & SELinux sync, automatic blank/offline cleanup, 4-language UI, and volume-key toggle.' ;;
+                zh-TW) _fmt='讓 Antigravity CLI 在 Android 上於開機後自動以 root 啟動 Remote Control，支援固定裝置名稱、官方原生 android_arm64 優先部署（含 glibc/wallentx 後備）、~/.gemini 權限與 SELinux 即時同步、重啟空白對話與離線實例自動清理、四語切換及刷入音量鍵開關。' ;;
+                zh-CN) _fmt='让 Antigravity CLI 在 Android 上开机自动以 root 启动 Remote Control，支持固定设备名称、官方原生 android_arm64 优先部署（含 glibc/wallentx 回退）、~/.gemini 权限与 SELinux 实时同步、重启空白对话与离线实例自动清理、四语切换及刷入音量键开关。' ;;
+                ja)    _fmt='Android 起動時に Antigravity CLI の Remote Control を root で自動起動し、端末固定ホスト名設定、公式ネイティブ android_arm64 優先導入（glibc/wallentx フォールバック対応）、~/.gemini 権限と SELinux の即時同期、起動時の空会話・古い接続の自動整理、4言語切替、導入時の音量キー開閉に対応します。' ;;
+                *)     _fmt='Runs Antigravity CLI Remote Control as root on Android at boot with a fixed device hostname, native android_arm64-first provisioning (with glibc/wallentx fallback), live ~/.gemini permission & SELinux sync, automatic blank/offline cleanup, 4-language UI, and volume-key toggle.' ;;
             esac
             ;;
 
@@ -313,10 +313,10 @@ agy_msg() {
             ;;
         cust_check_env)
             case "$_lang" in
-                zh-TW) _fmt='- 檢查 Termux 與 wallentx/antigravity-cli-termux 執行環境...' ;;
-                zh-CN) _fmt='- 检查 Termux 与 wallentx/antigravity-cli-termux 运行环境...' ;;
-                ja)    _fmt='- Termux および wallentx/antigravity-cli-termux 実行環境を確認中...' ;;
-                *)     _fmt='- Checking Termux and wallentx/antigravity-cli-termux runtime environment...' ;;
+                zh-TW) _fmt='- 檢查 Termux 與 Antigravity CLI (官方原生 / wallentx 後備) 執行環境...' ;;
+                zh-CN) _fmt='- 检查 Termux 与 Antigravity CLI (官方原生 / wallentx 回退) 运行环境...' ;;
+                ja)    _fmt='- Termux および Antigravity CLI (公式ネイティブ / wallentx フォールバック) 実行環境を確認中...' ;;
+                *)     _fmt='- Checking Termux and Antigravity CLI (official native / wallentx fallback) runtime environment...' ;;
             esac
             ;;
         cust_env_offline_later)
@@ -827,6 +827,70 @@ agy_msg() {
                 *)     _fmt='%s (Android native single binary)' ;;
             esac
             ;;
+        env_dl_native)
+            case "$_lang" in
+                zh-TW) _fmt='[補全] 正在查詢並下載官方原生 android_arm64 Antigravity CLI（免 glibc）...' ;;
+                zh-CN) _fmt='[补全] 正在查询并下载官方原生 android_arm64 Antigravity CLI（免 glibc）...' ;;
+                ja)    _fmt='[補完] 公式ネイティブ android_arm64 Antigravity CLI を取得中（glibc 不要）...' ;;
+                *)     _fmt='[Provision] Fetching official native android_arm64 Antigravity CLI (no glibc required)...' ;;
+            esac
+            ;;
+        env_err_native_manifest)
+            case "$_lang" in
+                zh-TW) _fmt='[ERR] 無法取得或解析官方 android_arm64 manifest' ;;
+                zh-CN) _fmt='[ERR] 无法获取或解析官方 android_arm64 manifest' ;;
+                ja)    _fmt='[ERR] 公式 android_arm64 manifest の取得または解析に失敗しました' ;;
+                *)     _fmt='[ERR] Failed to fetch or parse official android_arm64 manifest' ;;
+            esac
+            ;;
+        env_err_dl_native)
+            case "$_lang" in
+                zh-TW) _fmt='[ERR] 下載官方 android_arm64 執行檔失敗' ;;
+                zh-CN) _fmt='[ERR] 下载官方 android_arm64 可执行文件失败' ;;
+                ja)    _fmt='[ERR] 公式 android_arm64 バイナリのダウンロードに失敗しました' ;;
+                *)     _fmt='[ERR] Failed to download official android_arm64 package' ;;
+            esac
+            ;;
+        env_err_sha_native)
+            case "$_lang" in
+                zh-TW) _fmt='[ERR] 官方 android_arm64 檔案 SHA-512 校驗失敗' ;;
+                zh-CN) _fmt='[ERR] 官方 android_arm64 文件 SHA-512 校验失败' ;;
+                ja)    _fmt='[ERR] 公式 android_arm64 パッケージの SHA-512 検証に失敗しました' ;;
+                *)     _fmt='[ERR] SHA-512 checksum mismatch for official android_arm64 package' ;;
+            esac
+            ;;
+        env_err_extract_native)
+            case "$_lang" in
+                zh-TW) _fmt='[ERR] 解壓官方 android_arm64 antigravity 執行檔失敗' ;;
+                zh-CN) _fmt='[ERR] 解压官方 android_arm64 antigravity 可执行文件失败' ;;
+                ja)    _fmt='[ERR] 公式 android_arm64 antigravity バイナリの展開に失敗しました' ;;
+                *)     _fmt='[ERR] Failed to extract antigravity binary from official android_arm64 package' ;;
+            esac
+            ;;
+        env_ok_native)
+            case "$_lang" in
+                zh-TW) _fmt='[OK] 已安裝官方原生 Antigravity CLI: %s' ;;
+                zh-CN) _fmt='[OK] 已安装官方原生 Antigravity CLI: %s' ;;
+                ja)    _fmt='[OK] 公式ネイティブ Antigravity CLI をインストールしました: %s' ;;
+                *)     _fmt='[OK] Installed official native Antigravity CLI: %s' ;;
+            esac
+            ;;
+        env_fallback_wallentx)
+            case "$_lang" in
+                zh-TW) _fmt='[後備] 官方原生 android_arm64 安裝或驗證失敗，改為嘗試 glibc + wallentx/antigravity-cli-termux...' ;;
+                zh-CN) _fmt='[回退] 官方原生 android_arm64 安装或验证失败，改为尝试 glibc + wallentx/antigravity-cli-termux...' ;;
+                ja)    _fmt='[フォールバック] 公式ネイティブ android_arm64 の導入または検証に失敗したため、glibc + wallentx/antigravity-cli-termux に切り替えます...' ;;
+                *)     _fmt='[Fallback] Official native android_arm64 install or verification failed; falling back to glibc + wallentx/antigravity-cli-termux...' ;;
+            esac
+            ;;
+        env_repair_wallentx_deps)
+            case "$_lang" in
+                zh-TW) _fmt='[檢查] 偵測到既有 wallentx 雙二進位檔，檢查 glibc 依賴...' ;;
+                zh-CN) _fmt='[检查] 检测到既有 wallentx 双二进制文件，检查 glibc 依赖...' ;;
+                ja)    _fmt='[確認] 既存の wallentx ツインバイナリを検出しました。glibc 依存関係を確認中...' ;;
+                *)     _fmt='[Check] Existing wallentx twin-binary detected; checking glibc dependencies...' ;;
+            esac
+            ;;
         env_dl_wallentx)
             case "$_lang" in
                 zh-TW) _fmt='[補全] 正在從 %s 下載 wallentx 雙二進位包...' ;;
@@ -913,6 +977,14 @@ agy_msg() {
                 zh-CN) _fmt='[OK] glibc 运行库就绪' ;;
                 ja)    _fmt='[OK] glibc ランタイムライブラリ準備完了' ;;
                 *)     _fmt='[OK] glibc runtime library ready' ;;
+            esac
+            ;;
+        env_skip_glibc_native)
+            case "$_lang" in
+                zh-TW) _fmt='[OK] 已偵測到可執行的原生 android_arm64 agy，略過 glibc-repo / glibc / qemu 檢查' ;;
+                zh-CN) _fmt='[OK] 已检测到可执行的原生 android_arm64 agy，跳过 glibc-repo / glibc / qemu 检查' ;;
+                ja)    _fmt='[OK] 実行可能なネイティブ android_arm64 agy を検出したため、glibc-repo / glibc / qemu の確認をスキップします' ;;
+                *)     _fmt='[OK] Working native android_arm64 agy detected; skipping glibc-repo / glibc / qemu checks' ;;
             esac
             ;;
         env_miss_glibc)
@@ -1013,10 +1085,10 @@ agy_msg() {
             ;;
         env_miss_agy)
             case "$_lang" in
-                zh-TW) _fmt='[缺失] 尚未安裝可用的 Antigravity CLI (agy)，準備從 wallentx/antigravity-cli-termux 下載...' ;;
-                zh-CN) _fmt='[缺失] 尚未安装可用的 Antigravity CLI (agy)，准备从 wallentx/antigravity-cli-termux 下载...' ;;
-                ja)    _fmt='[不足] 使用可能な Antigravity CLI (agy) が見つかりません。wallentx/antigravity-cli-termux からの取得を準備中...' ;;
-                *)     _fmt='[Missing] No usable Antigravity CLI (agy) installed; preparing download from wallentx/antigravity-cli-termux...' ;;
+                zh-TW) _fmt='[缺失] 尚未安裝可用的 Antigravity CLI (agy)，準備優先安裝官方原生 android_arm64 版本（免 glibc）...' ;;
+                zh-CN) _fmt='[缺失] 尚未安装可用的 Antigravity CLI (agy)，准备优先安装官方原生 android_arm64 版本（免 glibc）...' ;;
+                ja)    _fmt='[不足] 使用可能な Antigravity CLI (agy) が見つかりません。公式ネイティブ android_arm64 版を優先導入します（glibc 不要）...' ;;
+                *)     _fmt='[Missing] No usable Antigravity CLI (agy) installed; installing official native android_arm64 build first (no glibc required)...' ;;
             esac
             ;;
         env_warn_offline_agy)
@@ -1039,18 +1111,18 @@ agy_msg() {
             ;;
         boot_wait_token)
             case "$_lang" in
-                zh-TW) _fmt="[waiting-login] 等待有效的 antigravity-oauth-token（請於 Termux 執行 'agy' 完成登入）..." ;;
-                zh-CN) _fmt="[waiting-login] 等待有效的 antigravity-oauth-token（请在 Termux 执行 'agy' 完成登录）..." ;;
-                ja)    _fmt="[waiting-login] 有効な antigravity-oauth-token を待機中（Termux で 'agy' を実行してログインしてください）..." ;;
-                *)     _fmt="[waiting-login] Waiting for valid antigravity-oauth-token (please run 'agy' in Termux to sign in)..." ;;
+                zh-TW) _fmt="[waiting-login] 等待有效的 OAuth 登入憑證（請於 Termux 執行 'agy' 完成登入）..." ;;
+                zh-CN) _fmt="[waiting-login] 等待有效的 OAuth 登录凭证（请在 Termux 执行 'agy' 完成登录）..." ;;
+                ja)    _fmt="[waiting-login] 有効な OAuth 認証トークンを待機中（Termux で 'agy' を実行してログインしてください）..." ;;
+                *)     _fmt="[waiting-login] Waiting for valid OAuth token (please run 'agy' in Termux to sign in)..." ;;
             esac
             ;;
         boot_token_detected)
             case "$_lang" in
-                zh-TW) _fmt='[waiting-login] 偵測到有效 antigravity-oauth-token，1 秒後啟動 Remote Control...' ;;
-                zh-CN) _fmt='[waiting-login] 检测到有效 antigravity-oauth-token，1 秒后启动 Remote Control...' ;;
-                ja)    _fmt='[waiting-login] 有効な antigravity-oauth-token を検出しました。1秒後に Remote Control を起動します...' ;;
-                *)     _fmt='[waiting-login] Detected valid antigravity-oauth-token; waiting 1s before launching Remote Control...' ;;
+                zh-TW) _fmt='[waiting-login] 偵測到有效 OAuth 登入憑證，1 秒後啟動 Remote Control...' ;;
+                zh-CN) _fmt='[waiting-login] 检测到有效 OAuth 登录凭证，1 秒后启动 Remote Control...' ;;
+                ja)    _fmt='[waiting-login] 有効な OAuth 認証トークンを検出しました。1秒後に Remote Control を起動します...' ;;
+                *)     _fmt='[waiting-login] Detected valid OAuth token; waiting 1s before launching Remote Control...' ;;
             esac
             ;;
         boot_launching)

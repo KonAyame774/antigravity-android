@@ -25,7 +25,13 @@ IN_MASK = IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE | IN_DELETE_SELF | IN_MOVE_SE
 
 EVENT_HDR = struct.Struct("=iIII")
 
-SECRET_NAMES = frozenset({"antigravity-oauth-token", "plugin-secrets.json", ".ls_csrf_token"})
+SECRET_NAMES = frozenset({
+    "antigravity-oauth-token",
+    "antigravity-oauth-token-unified",
+    "antigravity-oauth-token-unified-session",
+    "plugin-secrets.json",
+    ".ls_csrf_token",
+})
 READABLE_NAMES = frozenset({"config.json", "boot.log", "remote_control", "lang", ".system_lang"})
 
 

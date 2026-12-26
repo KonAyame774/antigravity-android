@@ -53,28 +53,37 @@ LS_CSRF_FILE="$HOME/.gemini/antigravity-cli/.ls_csrf_token"
 _token_sig() {
     "$PREFIX/bin/python3" -B -c '
 import hashlib, json, os, sys
-p = os.path.join(sys.argv[1], ".gemini/antigravity-cli/antigravity-oauth-token")
-try:
-    with open(p, "r", encoding="utf-8") as f:
-        d = json.load(f)
-    if not isinstance(d, dict):
-        sys.exit(1)
-    t = d.get("token") if isinstance(d.get("token"), dict) else {}
-    acc = t.get("access_token") or d.get("access_token") or ""
-    ref = t.get("refresh_token") or d.get("refresh_token") or ""
-    auth_method = d.get("auth_method") or t.get("auth_method") or ""
-    email = d.get("id_token_email") or t.get("id_token_email") or ""
-    acc = acc.strip() if isinstance(acc, str) else ""
-    ref = ref.strip() if isinstance(ref, str) else ""
-    auth_method = auth_method.strip() if isinstance(auth_method, str) else ""
-    email = email.strip() if isinstance(email, str) else ""
-    if not acc and not ref:
-        sys.exit(1)
-    # Exclude ephemeral access_token when refresh_token exists so routine ~1h OAuth refreshes inside agy do not force reloads.
-    identity = f"ref:{ref}\n{auth_method}\n{email}" if ref else f"acc:{acc}\n{auth_method}\n{email}"
-    print(hashlib.sha256(identity.encode("utf-8")).hexdigest())
-except Exception:
-    sys.exit(1)
+cli_dir = os.path.join(sys.argv[1], ".gemini/antigravity-cli")
+candidates = (
+    os.path.join(cli_dir, "antigravity-oauth-token-unified"),
+    os.path.join(cli_dir, "antigravity-oauth-token"),
+)
+for p in candidates:
+    try:
+        if not os.path.isfile(p) or os.path.getsize(p) <= 0:
+            continue
+        with open(p, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        if not isinstance(d, dict):
+            continue
+        t = d.get("token") if isinstance(d.get("token"), dict) else {}
+        acc = t.get("access_token") or d.get("access_token") or ""
+        ref = t.get("refresh_token") or d.get("refresh_token") or ""
+        auth_method = d.get("auth_method") or t.get("auth_method") or ""
+        email = d.get("id_token_email") or t.get("id_token_email") or ""
+        acc = acc.strip() if isinstance(acc, str) else ""
+        ref = ref.strip() if isinstance(ref, str) else ""
+        auth_method = auth_method.strip() if isinstance(auth_method, str) else ""
+        email = email.strip() if isinstance(email, str) else ""
+        if not acc and not ref:
+            continue
+        # Exclude ephemeral access_token when refresh_token exists so routine ~1h OAuth refreshes inside agy do not force reloads.
+        identity = f"ref:{ref}\n{auth_method}\n{email}" if ref else f"acc:{acc}\n{auth_method}\n{email}"
+        print(hashlib.sha256(identity.encode("utf-8")).hexdigest())
+        sys.exit(0)
+    except Exception:
+        continue
+sys.exit(1)
 ' "$HOME" 2>/dev/null
 }
 

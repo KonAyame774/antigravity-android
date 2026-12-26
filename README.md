@@ -3,7 +3,7 @@
 # antigravity-android
 
 **Author:** [KonAyame774](https://github.com/KonAyame774)  
-**Module ID:** `antigravity-android` · **Version:** `v1.0.1` (`versionCode: 101`)
+**Module ID:** `antigravity-android` · **Version:** `v1.0.2` (`versionCode: 102`)
 
 A root module for **KernelSU / KernelSU Next / Magisk / APatch** that runs **Antigravity CLI Remote Control** (`agy remote-control`) on Android at boot as `root`, paired with Termux provisioning, fixed device hostname patching, live permission & SELinux synchronization, automatic cleanup, and a 4-language interface.
 
@@ -17,8 +17,9 @@ A root module for **KernelSU / KernelSU Next / Magisk / APatch** that runs **Ant
 - **Fixed Device Hostname** (`patch_agy_hostname.py`, `customize.sh`, `service.sh`)
   - Generates a consistent hostname (`localhost-<device>`) from Android system properties (`ro.product.marketname` / model / device) and saves `cliRemoteControlHostname` to `~/.gemini/config/config.json`.
   - Dynamically patches the `aarch64` Go ELF (`agy` / `agy.va39`) so `--remote-control` reads `userSettings.cliRemoteControlHostname` instead of creating random slugs on every restart.
-- **Automated Termux & glibc Environment Provisioning** (`ensure_antigravity_env.sh`)
-  - Installs required Termux packages (`bash`, `python`, `tmux`, `curl`, `tar`, `util-linux`, `procps`, `coreutils`, `ca-certificates`, `resolv-conf`, `glibc-repo`, `glibc`, plus `qemu-user-aarch64` if `/proc/cpuinfo` lacks `atomics`), configures DNS/hosts, and downloads or updates the standalone binary from [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux).
+- **Automated Termux & Native-First Provisioning** (`ensure_antigravity_env.sh`)
+  - Installs required Termux core packages (`bash`, `python`, `tmux`, `curl`, `tar`, `util-linux`, `procps`, `coreutils`, `ca-certificates`, `resolv-conf`) and configures DNS/hosts.
+  - On fresh installs, prefers the **official native `android_arm64` single binary** (SHA-512 verified, installed to `~/.local/bin/agy`, **no `glibc` required**), and skips `glibc-repo`/`glibc`/`qemu-user-aarch64` when a working native binary is present. Falls back to `glibc` (plus `qemu-user-aarch64` if `/proc/cpuinfo` lacks `atomics`) and [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux) if native installation/verification fails, an existing `wallentx` pair is detected, or `AGY_FORCE_WALLENTX=1` / `/data/adb/antigravity_force_wallentx` is set.
 - **Live Permission & SELinux Sync + Credential Watch** (`sync_gemini_perms.py`, `agy_boot_service.sh`)
   - Continuously monitors `~/.gemini` and `~/.config/antigravity` via Linux `inotify` + polling (`lgetxattr`/`lsetxattr`) to keep Termux UID ownership, SELinux MCS labels, and file permissions synchronized while `agy` runs as root.
   - Protects sensitive credential files (such as `.ls_csrf_token` with `0600`) and automatically reloads the daemon when OAuth tokens change or expire.
@@ -53,9 +54,9 @@ Follow these steps in order if this is your first time setting up Antigravity CL
 5. Keep your phone connected to the internet for initial package and binary setup.
 
 ### Step 2: Download & Flash the Module
-1. Download **`antigravity-android-v1.0.1.zip`** from this repository's [**Releases**](https://github.com/KonAyame774/antigravity-android/releases) page.
-2. Open **KernelSU / KernelSU Next**, **Magisk**, or **APatch** → go to **Modules** → tap **Install** and select `antigravity-android-v1.0.1.zip`.
-3. Wait while the installer automatically configures Termux packages (`bash`, `python`, `tmux`, `glibc`, etc.), DNS/hosts, and downloads the standalone Antigravity CLI binary.
+1. Download **`antigravity-android-v1.0.2.zip`** from this repository's [**Releases**](https://github.com/KonAyame774/antigravity-android/releases) page.
+2. Open **KernelSU / KernelSU Next**, **Magisk**, or **APatch** → go to **Modules** → tap **Install** and select `antigravity-android-v1.0.2.zip`.
+3. Wait while the installer automatically configures Termux core packages (`bash`, `python`, `tmux`, etc.), DNS/hosts, and installs the official native `android_arm64` Antigravity CLI (falling back to `glibc` + `wallentx` if needed).
 4. When prompted during flashing (**15-second window**), choose with the volume buttons:
    - **Recommended for beginners — press `Vol +`**: Enables boot auto-start and launches `agy remote-control` right away.
    - **Press `Vol -`**: Installs the module without enabling auto-start (`~/.gemini/config/remote_control` is set to `0`; you can turn it on anytime later with `agy-start`).
@@ -72,7 +73,7 @@ Follow these steps in order if this is your first time setting up Antigravity CL
    ```
 3. Follow the on-screen sign-in prompt to log in with your Google account in your browser and return to Termux once finished.
 4. You do **not** need to run `agy remote-control` manually:
-   - Once your OAuth token is saved (`~/.gemini/antigravity-cli/antigravity-oauth-token`), the background service automatically detects it and brings Remote Control online within a few seconds.
+   - Once your OAuth token is saved (`~/.gemini/antigravity-cli/antigravity-oauth-token-unified` or `antigravity-oauth-token`), the background service automatically detects it and brings Remote Control online within a few seconds.
    - If you pressed `Vol -` during installation earlier, run `agy-start` once to enable and launch it.
 
 ### Step 4: Verify Status & Connect from Antigravity Web
@@ -159,7 +160,7 @@ antigravity-android/
 To package a flashable module zip directly from a clean checkout:
 
 ```bash
-zip -r antigravity-android-v1.0.1.zip META-INF customize.sh module.prop service.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
+zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
 ```
 
 ---
@@ -178,7 +179,7 @@ Verified on real hardware with live reboot/flash testing and automated cleanup c
 ## Disclaimer
 
 - This module operates with **`root` privileges**, modifies Termux configuration (`~/.local/bin/`, `~/.bashrc`, `~/.gemini/`, `~/.config/antigravity/`), synchronizes file ownership/SELinux labels, and dynamically patches the `aarch64` Antigravity CLI binary (`agy` / `agy.va39`) for fixed hostname support.
-- It relies on the release binary layout of [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux); future upstream updates may affect compatibility.
+- It installs the official native `android_arm64` Antigravity CLI by default and supports [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux) as a fallback; future upstream updates may affect compatibility.
 - Provided **as-is without any warranty**. Back up important data and credentials before flashing root modules. Use at your own risk.
 
 ---

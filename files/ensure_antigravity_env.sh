@@ -1,5 +1,6 @@
 #!/system/bin/sh
-# Antigravity CLI & wallentx/antigravity-cli-termux 環境偵測與自動補全腳本
+# Antigravity CLI 環境偵測與自動補全腳本
+# 預設優先安裝官方原生 android_arm64 單一執行檔（免 glibc），失敗或指定強制模式時再 fallback 至 wallentx/antigravity-cli-termux。
 # 支援在 KernelSU / Magisk / APatch 刷入階段 (customize.sh) 或開機階段 (service.sh) 執行。
 
 TERMUX_ROOT="${TERMUX_ROOT:-/data/data/com.termux/files}"
@@ -7,6 +8,7 @@ TERMUX_HOME="${TERMUX_HOME:-$TERMUX_ROOT/home}"
 TERMUX_USR="${TERMUX_USR:-$TERMUX_ROOT/usr}"
 TERMUX_BIN="${TERMUX_BIN:-$TERMUX_USR/bin}"
 
+AGY_MANIFEST_URL="${AGY_MANIFEST_URL:-https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/android_arm64.json}"
 AGY_REPO="${AGY_REPO:-wallentx/antigravity-cli-termux}"
 AGY_INSTALL_URL="${AGY_INSTALL_URL:-https://github.com/$AGY_REPO/releases/latest/download/antigravity-termux-standalone.tar.gz}"
 
@@ -459,6 +461,221 @@ _describe_agy_mode() {
     fi
 }
 
+_sha512_file() {
+    local target="$1"
+    local out=""
+    if [ -x "$TERMUX_BIN/sha512sum" ]; then
+        out=$("$TERMUX_BIN/sha512sum" "$target" 2>/dev/null | cut -d' ' -f1)
+    elif command -v sha512sum >/dev/null 2>&1; then
+        out=$(sha512sum "$target" 2>/dev/null | cut -d' ' -f1)
+    elif [ -x "$TERMUX_BIN/python3" ]; then
+        out=$("$TERMUX_BIN/python3" -B -c '
+import hashlib, sys
+h = hashlib.sha512()
+with open(sys.argv[1], "rb") as f:
+    for chunk in iter(lambda: f.read(1048576), b""):
+        h.update(chunk)
+print(h.hexdigest())
+' "$target" 2>/dev/null)
+    fi
+    printf '%s' "$out" | tr -d ' \t\r\n' | tr '[:upper:]' '[:lower:]'
+}
+
+_install_native_agy() {
+    local local_bin="$TERMUX_HOME/.local/bin"
+    local target_agy="$local_bin/agy"
+    local extract_dir="$TERMUX_USR/tmp/.agy-native-extract.$$"
+    local tmp_payload="" extracted_bin="" agy_bak="" ok=0
+    local manifest_json="" parsed="" version="" url="" sha512="" actual_hash="" is_tar_gz=0
+
+    rm -rf "$extract_dir"
+    mkdir -p "$extract_dir" "$local_bin"
+    _fix_path_perms "$extract_dir" 0
+    _fix_path_perms "$TERMUX_HOME/.local" 0
+    _fix_path_perms "$local_bin" 0
+
+    _env_log "$(agy_msg env_dl_native)"
+    manifest_json=$(_run_as_termux_net "$TERMUX_BIN/curl" -fsSL --connect-timeout 15 --max-time 30 -H "Cache-Control: no-cache" "$AGY_MANIFEST_URL" 2>/dev/null || true)
+    if [ -z "$manifest_json" ]; then
+        _env_log "$(agy_msg env_err_native_manifest)"
+        rm -rf "$extract_dir"
+        return 1
+    fi
+
+    if [ -x "$TERMUX_BIN/python3" ]; then
+        parsed=$(printf '%s' "$manifest_json" | "$TERMUX_BIN/python3" -B -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    if not isinstance(d, dict):
+        sys.exit(1)
+    v = str(d.get("version") or "").replace("\r", " ").replace("\n", " ").strip()
+    u = str(d.get("url") or "").replace("\r", "").replace("\n", "").strip()
+    s = str(d.get("sha512") or "").replace("\r", "").replace("\n", "").strip().lower()
+    print(f"{v}\n{u}\n{s}")
+except Exception:
+    sys.exit(1)
+' 2>/dev/null || true)
+    fi
+    if [ -n "$parsed" ]; then
+        {
+            read -r version || true
+            read -r url || true
+            read -r sha512 || true
+        } << EOF
+$parsed
+EOF
+    else
+        version=$(printf '%s\n' "$manifest_json" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+        url=$(printf '%s\n' "$manifest_json" | sed -n 's/.*"url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+        sha512=$(printf '%s\n' "$manifest_json" | sed -n 's/.*"sha512"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 | tr '[:upper:]' '[:lower:]')
+    fi
+
+    case "$url" in
+        https://*) ;;
+        *)
+            _env_log "$(agy_msg env_err_native_manifest)"
+            rm -rf "$extract_dir"
+            return 1
+            ;;
+    esac
+    if ! printf '%s' "$sha512" | grep -qE '^[0-9a-f]{128}$'; then
+        _env_log "$(agy_msg env_err_native_manifest)"
+        rm -rf "$extract_dir"
+        return 1
+    fi
+
+    case "$url" in
+        *.tar.gz*) is_tar_gz=1 ;;
+    esac
+    if [ "$is_tar_gz" -eq 1 ]; then
+        tmp_payload="$extract_dir/agy.tar.gz"
+        extracted_bin="$extract_dir/antigravity"
+    else
+        tmp_payload="$extract_dir/antigravity"
+        extracted_bin="$tmp_payload"
+    fi
+
+    if ! _run_as_termux_net "$TERMUX_BIN/curl" -fL --connect-timeout 15 --max-time 300 -H "Cache-Control: no-cache" -o "$tmp_payload" "$url"; then
+        _env_log "$(agy_msg env_err_dl_native)"
+        rm -rf "$extract_dir"
+        return 1
+    fi
+
+    actual_hash=$(_sha512_file "$tmp_payload")
+    if [ -z "$actual_hash" ] || [ "$actual_hash" != "$sha512" ]; then
+        _env_log "$(agy_msg env_err_sha_native)"
+        rm -rf "$extract_dir"
+        return 1
+    fi
+
+    if [ "$is_tar_gz" -eq 1 ]; then
+        if ! _run_as_termux_net "$TERMUX_BIN/tar" -xzf "$tmp_payload" -C "$extract_dir" antigravity 2>/dev/null; then
+            if ! _run_as_termux_net "$TERMUX_BIN/tar" -xzf "$tmp_payload" -C "$extract_dir" ./antigravity 2>/dev/null; then
+                _env_log "$(agy_msg env_err_extract_native)"
+                rm -rf "$extract_dir"
+                return 1
+            fi
+        fi
+    fi
+
+    if [ ! -s "$extracted_bin" ]; then
+        _env_log "$(agy_msg env_err_extract_native)"
+        rm -rf "$extract_dir"
+        return 1
+    fi
+
+    [ -f "$target_agy" ] && { agy_bak="$target_agy.bak.$$"; mv -f "$target_agy" "$agy_bak"; }
+
+    if "$TERMUX_BIN/install" -m 0755 "$extracted_bin" "$target_agy"; then
+        _fix_path_perms "$target_agy" 0
+        if _check_agy_binary "$target_agy"; then
+            ok=1
+            _env_log "$(agy_msg env_ok_native "$(_describe_agy_mode "$target_agy")")"
+        else
+            _env_log "$(agy_msg env_err_verify_agy)"
+        fi
+    fi
+
+    if [ "$ok" -eq 1 ]; then
+        [ -n "$agy_bak" ] && rm -f "$agy_bak"
+        rm -rf "$extract_dir"
+        return 0
+    fi
+
+    rm -f "$target_agy"
+    [ -n "$agy_bak" ] && [ -f "$agy_bak" ] && mv -f "$agy_bak" "$target_agy"
+    rm -rf "$extract_dir"
+    return 1
+}
+
+_provision_glibc_deps() {
+    local quiet_ok="${1:-1}"
+    local has_lse="${2:-0}"
+    local need_glibc_repo=0 missing_glibc_stage2="" did_apt=0 rc=0
+
+    if _pkg_installed glibc-repo && [ -s "$TERMUX_USR/etc/apt/sources.list.d/glibc.list" ]; then
+        [ "$quiet_ok" -eq 0 ] && _env_log "$(agy_msg env_ok_pkg glibc-repo)"
+    else
+        _env_log "$(agy_msg env_miss_pkg glibc-repo)"
+        need_glibc_repo=1
+    fi
+
+    if _pkg_installed glibc && [ -x "$TERMUX_USR/glibc/lib/ld-linux-aarch64.so.1" ]; then
+        [ "$quiet_ok" -eq 0 ] && _env_log "$(agy_msg env_ok_glibc)"
+    else
+        _env_log "$(agy_msg env_miss_glibc)"
+        missing_glibc_stage2="glibc"
+    fi
+
+    if [ "$has_lse" -eq 1 ]; then
+        [ "$quiet_ok" -eq 0 ] && _env_log "$(agy_msg env_ok_lse)"
+    elif _pkg_installed qemu-user-aarch64 && [ -x "$TERMUX_BIN/qemu-aarch64" ]; then
+        [ "$quiet_ok" -eq 0 ] && _env_log "$(agy_msg env_ok_qemu)"
+    else
+        _env_log "$(agy_msg env_miss_qemu)"
+        missing_glibc_stage2="${missing_glibc_stage2:+$missing_glibc_stage2 }qemu-user-aarch64"
+    fi
+
+    if [ "$need_glibc_repo" -eq 1 ] || [ -n "$missing_glibc_stage2" ]; then
+        if ! _check_network; then
+            _env_log "$(agy_msg env_warn_offline_pkgs)"
+            return 2
+        fi
+        _run_as_termux_net "$TERMUX_BIN/dpkg" --configure -a >/dev/null 2>&1 || true
+        _env_log "$(agy_msg env_apt_update)"
+        _run_as_termux_net "$TERMUX_BIN/apt-get" update >/dev/null 2>&1 || true
+
+        if [ "$need_glibc_repo" -eq 1 ]; then
+            if _install_pkg_batch glibc-repo; then
+                did_apt=1
+            else
+                _env_log "$(agy_msg env_err_apt_stage1 glibc-repo)"
+                rc=1
+            fi
+        fi
+
+        if [ -n "$missing_glibc_stage2" ]; then
+            if [ "$need_glibc_repo" -eq 1 ]; then
+                _env_log "$(agy_msg env_apt_glibc)"
+                _run_as_termux_net "$TERMUX_BIN/apt-get" update >/dev/null 2>&1 || true
+            fi
+            # shellcheck disable=SC2086
+            if _install_pkg_batch $missing_glibc_stage2; then
+                did_apt=1
+            else
+                _env_log "$(agy_msg env_err_apt_stage2 "$missing_glibc_stage2")"
+                rc=1
+            fi
+        fi
+
+        [ "$did_apt" -eq 1 ] && _fix_apt_post_install_perms
+    fi
+
+    _ensure_glibc_net_configs "$quiet_ok"
+    return "$rc"
+}
+
 _install_wallentx_agy() {
     local tmp_tar="$TERMUX_USR/tmp/antigravity-termux-standalone.tar.gz"
     local extract_dir="$TERMUX_USR/tmp/.agy-extract.$$"
@@ -547,13 +764,35 @@ ensure_env_main() {
 
     _init_termux_meta
 
-    # 1. Detect missing Termux packages
-    local missing_stage1="" missing_stage2="" need_glibc_repo=0 need_lse_qemu=0
+    # 0. Pre-detect already-installed agy binary (native single-binary or wallentx twin-binary).
+    local active_agy="" is_native_agy=0 has_wallentx_pair=0
+    if [ "$force_wallentx" -eq 0 ]; then
+        if _check_agy_binary "$TERMUX_BIN/agy"; then
+            active_agy="$TERMUX_BIN/agy"
+        elif _check_agy_binary "$TERMUX_HOME/.local/bin/agy"; then
+            active_agy="$TERMUX_HOME/.local/bin/agy"
+        fi
+        if [ -n "$active_agy" ]; then
+            local _a_real _a_sz
+            _a_real=$(readlink -f "$active_agy" 2>/dev/null || echo "$active_agy")
+            _a_sz=$(wc -c < "$_a_real" 2>/dev/null || echo 0)
+            if [ "${_a_sz:-0}" -ge 2097152 ]; then
+                is_native_agy=1
+            fi
+        elif [ -x "$TERMUX_BIN/agy" ] && [ -x "$TERMUX_BIN/agy.va39" ]; then
+            local _w_real _w_sz
+            _w_real=$(readlink -f "$TERMUX_BIN/agy" 2>/dev/null || echo "$TERMUX_BIN/agy")
+            _w_sz=$(wc -c < "$_w_real" 2>/dev/null || echo 0)
+            [ "${_w_sz:-0}" -lt 2097152 ] && has_wallentx_pair=1
+        fi
+    fi
+
+    # 1. Detect and provision core Termux packages (glibc is only checked for wallentx or fallback).
+    local missing_stage1=""
     local has_lse=0
     grep -q "atomics" /proc/cpuinfo 2>/dev/null && has_lse=1
 
-    # Stage 1: Core tools + TLS/DNS + glibc-repo
-    for pkg in bash python tmux curl tar util-linux procps coreutils ca-certificates resolv-conf glibc-repo; do
+    for pkg in bash python tmux curl tar util-linux procps coreutils ca-certificates resolv-conf; do
         local pkg_ok=1
         _pkg_installed "$pkg" || pkg_ok=0
         case "$pkg" in
@@ -565,38 +804,17 @@ ensure_env_main() {
             procps)        { [ -x "$TERMUX_BIN/pgrep" ] && [ -x "$TERMUX_BIN/pkill" ]; } || pkg_ok=0 ;;
             ca-certificates) [ -s "$TERMUX_USR/etc/tls/cert.pem" ] || pkg_ok=0 ;;
             resolv-conf)   [ -r "$TERMUX_USR/etc/resolv.conf" ] || pkg_ok=0 ;;
-            glibc-repo)    [ -s "$TERMUX_USR/etc/apt/sources.list.d/glibc.list" ] || pkg_ok=0 ;;
         esac
         if [ "$pkg_ok" -eq 1 ]; then
             [ "$quiet_ok" -eq 0 ] && _env_log "$(agy_msg env_ok_pkg "$pkg")"
         else
             _env_log "$(agy_msg env_miss_pkg "$pkg")"
             missing_stage1="${missing_stage1:+$missing_stage1 }$pkg"
-            [ "$pkg" = "glibc-repo" ] && need_glibc_repo=1
         fi
     done
 
-    # Stage 2: glibc & (if CPU lacks LSE) qemu-user-aarch64
-    if _pkg_installed glibc && [ -x "$TERMUX_USR/glibc/lib/ld-linux-aarch64.so.1" ]; then
-        [ "$quiet_ok" -eq 0 ] && _env_log "$(agy_msg env_ok_glibc)"
-    else
-        _env_log "$(agy_msg env_miss_glibc)"
-        missing_stage2="glibc"
-    fi
-
-    if [ "$has_lse" -eq 1 ]; then
-        [ "$quiet_ok" -eq 0 ] && _env_log "$(agy_msg env_ok_lse)"
-    elif _pkg_installed qemu-user-aarch64 && [ -x "$TERMUX_BIN/qemu-aarch64" ]; then
-        [ "$quiet_ok" -eq 0 ] && _env_log "$(agy_msg env_ok_qemu)"
-    else
-        _env_log "$(agy_msg env_miss_qemu)"
-        missing_stage2="${missing_stage2:+$missing_stage2 }qemu-user-aarch64"
-        need_lse_qemu=1
-    fi
-
-    # 2. Provision missing packages if online
     local did_apt=0 need_pending=0
-    if [ -n "$missing_stage1" ] || [ -n "$missing_stage2" ]; then
+    if [ -n "$missing_stage1" ]; then
         if ! _check_network; then
             _env_log "$(agy_msg env_warn_offline_pkgs)"
             need_pending=1
@@ -605,42 +823,36 @@ ensure_env_main() {
             _env_log "$(agy_msg env_apt_update)"
             _run_as_termux_net "$TERMUX_BIN/apt-get" update >/dev/null 2>&1 || true
 
-            if [ -n "$missing_stage1" ]; then
-                # shellcheck disable=SC2086
-                if _install_pkg_batch $missing_stage1; then
-                    did_apt=1
-                else
-                    _env_log "$(agy_msg env_err_apt_stage1 "$missing_stage1")"
-                    need_pending=1
-                fi
+            # shellcheck disable=SC2086
+            if _install_pkg_batch $missing_stage1; then
+                did_apt=1
+            else
+                _env_log "$(agy_msg env_err_apt_stage1 "$missing_stage1")"
+                need_pending=1
             fi
-
-            if [ -n "$missing_stage2" ]; then
-                # Sync termux-glibc repo list after installing glibc-repo
-                if [ "$need_glibc_repo" -eq 1 ]; then
-                    _env_log "$(agy_msg env_apt_glibc)"
-                    _run_as_termux_net "$TERMUX_BIN/apt-get" update >/dev/null 2>&1 || true
-                fi
-                # shellcheck disable=SC2086
-                if _install_pkg_batch $missing_stage2; then
-                    did_apt=1
-                else
-                    _env_log "$(agy_msg env_err_apt_stage2 "$missing_stage2")"
-                    need_pending=1
-                fi
-            fi
-
             [ "$did_apt" -eq 1 ] && _fix_apt_post_install_perms
         fi
     fi
 
-    # Ensure resolv.conf and glibc DNS/hosts/NSS configs are valid
+    # Ensure resolv.conf and hosts (and glibc net configs if glibc is already present)
     _ensure_resolv_conf
     _ensure_glibc_net_configs "$quiet_ok"
 
-    # 3. Check or provision agy binary
-    local active_agy=""
-    if [ "$force_wallentx" -eq 0 ]; then
+    # 2. Handle glibc dependencies only when using/repairing/forcing wallentx (skip for native android_arm64)
+    local glibc_ready=0
+    if [ "$is_native_agy" -eq 1 ]; then
+        [ "$quiet_ok" -eq 0 ] && _env_log "$(agy_msg env_skip_glibc_native)"
+    elif [ "$force_wallentx" -eq 1 ] || { [ -n "$active_agy" ] && [ "$is_native_agy" -eq 0 ]; } || [ "$has_wallentx_pair" -eq 1 ]; then
+        [ "$has_wallentx_pair" -eq 1 ] && _env_log "$(agy_msg env_repair_wallentx_deps)"
+        if _provision_glibc_deps "$quiet_ok" "$has_lse"; then
+            glibc_ready=1
+        else
+            need_pending=1
+        fi
+    fi
+
+    # 3. Check or provision agy binary (fresh installs try official native android_arm64 first, then fallback to wallentx)
+    if [ -z "$active_agy" ] && [ "$force_wallentx" -eq 0 ]; then
         if _check_agy_binary "$TERMUX_BIN/agy"; then
             active_agy="$TERMUX_BIN/agy"
         elif _check_agy_binary "$TERMUX_HOME/.local/bin/agy"; then
@@ -651,8 +863,12 @@ ensure_env_main() {
     if [ -n "$active_agy" ]; then
         [ "$quiet_ok" -eq 0 ] && _env_log "$(agy_msg env_ok_agy "$(_describe_agy_mode "$active_agy")")"
     else
+        local need_wallentx=0
         if [ "$force_wallentx" -eq 1 ]; then
             _env_log "$(agy_msg env_force_wallentx)"
+            need_wallentx=1
+        elif [ "$has_wallentx_pair" -eq 1 ]; then
+            need_wallentx=1
         elif [ -e "$TERMUX_BIN/agy" ] && [ ! -e "$TERMUX_BIN/agy.va39" ] && [ "$(wc -c < "$TERMUX_BIN/agy" 2>/dev/null || echo 0)" -lt 2097152 ]; then
             _env_log "$(agy_msg env_miss_va39)"
         else
@@ -662,10 +878,30 @@ ensure_env_main() {
         if ! _check_network; then
             _env_log "$(agy_msg env_warn_offline_agy)"
             need_pending=1
-        elif _install_wallentx_agy; then
-            rm -f "/data/adb/antigravity_force_wallentx" 2>/dev/null || true
         else
-            need_pending=1
+            if [ "$need_wallentx" -eq 0 ]; then
+                if _install_native_agy; then
+                    active_agy="$TERMUX_HOME/.local/bin/agy"
+                else
+                    _env_log "$(agy_msg env_fallback_wallentx)"
+                    need_wallentx=1
+                fi
+            fi
+
+            if [ "$need_wallentx" -eq 1 ]; then
+                if [ "$glibc_ready" -eq 0 ]; then
+                    if _provision_glibc_deps "$quiet_ok" "$has_lse"; then
+                        glibc_ready=1
+                    else
+                        need_pending=1
+                    fi
+                fi
+                if _install_wallentx_agy; then
+                    rm -f "/data/adb/antigravity_force_wallentx" 2>/dev/null || true
+                else
+                    need_pending=1
+                fi
+            fi
         fi
     fi
 

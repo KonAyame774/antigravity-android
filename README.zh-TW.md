@@ -3,7 +3,7 @@
 # antigravity-android
 
 **作者：** [KonAyame774](https://github.com/KonAyame774)  
-**模組 ID：** `antigravity-android` · **版本：** `v1.0.1` (`versionCode: 101`)
+**模組 ID：** `antigravity-android` · **版本：** `v1.0.2` (`versionCode: 102`)
 
 適用於 **KernelSU / KernelSU Next / Magisk / APatch** 的 Root 模組，可在 Android 開機時以 `root` 權限自動啟動 **Antigravity CLI Remote Control** (`agy remote-control`)，並整合 Termux 環境佈署、固定裝置主機名稱修補、`~/.gemini` 權限與 SELinux 即時同步、空白對話／離線實例自動清理以及 4 語介面。
 
@@ -17,8 +17,9 @@
 - **固定裝置主機名稱** (`patch_agy_hostname.py`, `customize.sh`, `service.sh`)
   - 依 Android 系統屬性（`ro.product.marketname` / 機型 / 裝置代號）產生固定名稱（`localhost-<device>`），寫入 `~/.gemini/config/config.json` 的 `cliRemoteControlHostname`。
   - 動態修補 `aarch64` Go ELF（`agy` / `agy.va39`），使 `--remote-control` 改讀 `userSettings.cliRemoteControlHostname`，不再於每次重啟產生隨機後綴。
-- **自動佈署 Termux 與 glibc 環境** (`ensure_antigravity_env.sh`)
-  - 自動安裝所需 Termux 套件（`bash`、`python`、`tmux`、`curl`、`tar`、`util-linux`、`procps`、`coreutils`、`ca-certificates`、`resolv-conf`、`glibc-repo`、`glibc`，若 `/proc/cpuinfo` 缺乏 `atomics` 亦會安裝 `qemu-user-aarch64`），修正 DNS/hosts 設定，並從 [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux) 下載或更新獨立執行檔。
+- **自動佈署 Termux 與官方原生優先環境** (`ensure_antigravity_env.sh`)
+  - 自動安裝所需 Termux 核心套件（`bash`、`python`、`tmux`、`curl`、`tar`、`util-linux`、`procps`、`coreutils`、`ca-certificates`、`resolv-conf`）並修正 DNS/hosts 設定。
+  - 全新安裝優先下載並以 SHA-512 驗證**官方原生 `android_arm64` 單一執行檔**（安裝至 `~/.local/bin/agy`，**免 `glibc`**）；若已偵測到可用原生版則略過 `glibc-repo`、`glibc`、`qemu-user-aarch64`。僅在官方安裝／驗證失敗、偵測到既有 `wallentx` 雙二進位檔，或指定 `AGY_FORCE_WALLENTX=1` / `/data/adb/antigravity_force_wallentx` 時才 fallback 至 `glibc`（缺乏 `atomics` 時加裝 `qemu-user-aarch64`）與 [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux)。
 - **即時權限與 SELinux 同步 + 憑證監看** (`sync_gemini_perms.py`, `agy_boot_service.sh`)
   - 透過 Linux `inotify` 與輪詢（`lgetxattr`/`lsetxattr`）持續監控 `~/.gemini` 與 `~/.config/antigravity`，確保以 root 執行 `agy` 時，Termux 使用者端仍可正常讀寫 `config.json`、日誌與憑證中繼資料。
   - 保護敏感檔案權限（例如將 `.ls_csrf_token` 維持為 `0600`），並在 OAuth 憑證變更或失效時自動重新載入服務。
@@ -53,9 +54,9 @@
 5. 保持手機網路連線正常，方便首次安裝時自動下載套件與程式。
 
 ### 第二步：下載並刷入模組
-1. 到本專案的 [**Releases**](https://github.com/KonAyame774/antigravity-android/releases) 頁面下載 **`antigravity-android-v1.0.1.zip`**。
+1. 到本專案的 [**Releases**](https://github.com/KonAyame774/antigravity-android/releases) 頁面下載 **`antigravity-android-v1.0.2.zip`**。
 2. 開啟 **KernelSU / KernelSU Next**、**Magisk** 或 **APatch** → 進入「**模組**」→ 點「**安裝／從本地安裝**」並選擇剛下載的 ZIP 檔。
-3. 等待安裝腳本自動在 Termux 佈署必要套件（`bash`、`python`、`tmux`、`glibc` 等）、DNS/hosts 設定與 Antigravity CLI 獨立執行檔。
+3. 等待安裝腳本自動在 Termux 佈署必要核心套件（`bash`、`python`、`tmux` 等）、DNS/hosts 設定，並優先安裝官方原生 `android_arm64` Antigravity CLI（必要時自動 fallback 至 `glibc` + `wallentx`）。
 4. 刷入過程中畫面會詢問（**15 秒倒數**），請按手機**音量鍵**選擇：
    - **推薦新手直接按 `音量 +`**：開啟開機自動啟動，並立刻在背景啟動 `agy remote-control`。
    - **按 `音量 -`**：先不開啟自動啟動（將 `~/.gemini/config/remote_control` 設為 `0`，之後隨時可輸入 `agy-start` 開啟）。
@@ -72,7 +73,7 @@
    ```
 3. 依照畫面引導完成 Google 帳號登入（複製或開啟登入連結完成授權後回到 Termux）。
 4. **不需要自己手動輸入 `agy remote-control`**：
-   - 當登入憑證（`~/.gemini/antigravity-cli/antigravity-oauth-token`）產生後，背景模組會在幾秒內自動偵測並重啟讓 Remote Control 上線。
+   - 當登入憑證（`~/.gemini/antigravity-cli/antigravity-oauth-token-unified` 或 `antigravity-oauth-token`）產生後，背景模組會在幾秒內自動偵測並重啟讓 Remote Control 上線。
    - 如果你在第二步按了 `音量 -`（先停用），登入後請再輸入一次 `agy-start` 即可開啟並啟動服務。
 
 ### 第四步：確認狀態並從網頁遠端連線
@@ -159,7 +160,7 @@ antigravity-android/
 若要從原始碼打包成可刷入的模組 ZIP：
 
 ```bash
-zip -r antigravity-android-v1.0.1.zip META-INF customize.sh module.prop service.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
+zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
 ```
 
 ---
@@ -178,7 +179,7 @@ zip -r antigravity-android-v1.0.1.zip META-INF customize.sh module.prop service.
 ## 免責聲明
 
 - 本模組以 **`root` 權限** 運作，會寫入或調整 Termux 相關目錄與設定（`~/.local/bin/`、`~/.bashrc`、`~/.gemini/`、`~/.config/antigravity/`），同步擁有者／SELinux 標籤，並動態修補 `aarch64` 版 Antigravity CLI 執行檔（`agy` / `agy.va39`）以固定裝置主機名稱。
-- 模組相依於 [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux) 的二進位檔結構，若上游版本改版可能會影響相容性。
+- 模組預設優先安裝官方原生 `android_arm64` Antigravity CLI，並保留 [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux) 作為後備相容方案；若上游版本改版可能會影響相容性。
 - 本專案按**「現狀」（AS-IS）**提供，不附帶任何明示或默示保證；刷入任何 Root 模組前請先備份重要資料與憑證，一切風險由使用者自行承擔。
 
 ---

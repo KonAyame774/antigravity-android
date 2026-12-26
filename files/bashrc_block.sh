@@ -1,5 +1,9 @@
 # >>> antigravity-remote-control >>>
 unalias agy-attach agy-stop agy-start agy-restart agy-status agy-clean agy-log agy-lang 2>/dev/null
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
 
 _agy_load_i18n() {
     if [ -f "$HOME/.local/bin/agy_i18n.sh" ]; then
@@ -120,8 +124,13 @@ agy-restart() {
 }
 
 _agy_has_token() {
-    local _tp="$HOME/.gemini/antigravity-cli/antigravity-oauth-token"
-    [ -s "$_tp" ] && grep -qE '"(access|refresh)_token"[[:space:]]*:[[:space:]]*"[^"]+' "$_tp" 2>/dev/null
+    local _cli_dir="$HOME/.gemini/antigravity-cli" _tp
+    for _tp in "$_cli_dir/antigravity-oauth-token-unified" "$_cli_dir/antigravity-oauth-token"; do
+        if [ -s "$_tp" ] && grep -qE '"(access|refresh)_token"[[:space:]]*:[[:space:]]*"[^"]+' "$_tp" 2>/dev/null; then
+            return 0
+        fi
+    done
+    return 1
 }
 
 agy-lang() {
@@ -228,10 +237,17 @@ agy-clean() {
     agy_i18n_init "$HOME" 1 >/dev/null 2>&1 || true
     local _loc="${AGY_LOCALE:-en}"
     local _use_direct=0
+    local _cli_dir="$HOME/.gemini/antigravity-cli"
+    local _has_readable_token=0
+    if [ -s "$_cli_dir/antigravity-oauth-token-unified" ]; then
+        [ -r "$_cli_dir/antigravity-oauth-token-unified" ] && _has_readable_token=1
+    elif [ -s "$_cli_dir/antigravity-oauth-token" ]; then
+        [ -r "$_cli_dir/antigravity-oauth-token" ] && _has_readable_token=1
+    fi
     if [ "$(id -u)" -eq 0 ]; then
         _use_direct=1
-    elif ! _agy_root_lock_active && [ -r "$HOME/.gemini/antigravity-cli/antigravity-oauth-token" ]; then
-        if [ ! -e "$HOME/.gemini/antigravity-cli/.ls_csrf_token" ] || [ -r "$HOME/.gemini/antigravity-cli/.ls_csrf_token" ]; then
+    elif ! _agy_root_lock_active && [ "$_has_readable_token" -eq 1 ]; then
+        if [ ! -e "$_cli_dir/.ls_csrf_token" ] || [ -r "$_cli_dir/.ls_csrf_token" ]; then
             _use_direct=1
         fi
     fi

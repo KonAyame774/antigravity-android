@@ -81,7 +81,11 @@ I18N_MSG = {
     },
 }
 
-TOKEN_PATH = os.path.join(BASE_HOME, ".gemini/antigravity-cli/antigravity-oauth-token")
+CLI_DIR = os.path.join(BASE_HOME, ".gemini/antigravity-cli")
+TOKEN_PATHS = (
+    os.path.join(CLI_DIR, "antigravity-oauth-token-unified"),
+    os.path.join(CLI_DIR, "antigravity-oauth-token"),
+)
 CONFIG_PATH = os.path.join(BASE_HOME, ".gemini/config/config.json")
 LIST_URL = "https://antigravity.google.com/$rpc/devtools_jetski_boq_api_proto.ApiService/ListInstances"
 DEL_URL = "https://antigravity.google.com/$rpc/devtools_jetski_boq_api_proto.ApiService/DeleteInstance"
@@ -115,13 +119,24 @@ def get_current_hostname():
 
 
 def get_access_token():
-    try:
-        with open(TOKEN_PATH, "r", encoding="utf-8") as f:
-            token_data = json.load(f)
-        return token_data.get("token", {}).get("access_token")
-    except Exception as e:
-        print(_pick(I18N_MSG, "err_token", LOCALE, err=e), file=sys.stderr)
-        return None
+    last_err = None
+    for path in TOKEN_PATHS:
+        try:
+            if not os.path.isfile(path) or os.path.getsize(path) <= 0:
+                continue
+            with open(path, "r", encoding="utf-8") as f:
+                token_data = json.load(f)
+            if not isinstance(token_data, dict):
+                continue
+            tok = token_data.get("token") if isinstance(token_data.get("token"), dict) else {}
+            acc = tok.get("access_token") or token_data.get("access_token")
+            if isinstance(acc, str) and acc.strip():
+                return acc.strip()
+        except Exception as e:
+            last_err = e
+    if last_err is not None:
+        print(_pick(I18N_MSG, "err_token", LOCALE, err=last_err), file=sys.stderr)
+    return None
 
 
 def is_random_cli_slug(name: str, version: str) -> bool:

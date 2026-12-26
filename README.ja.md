@@ -3,7 +3,7 @@
 # antigravity-android
 
 **作者:** [KonAyame774](https://github.com/KonAyame774)  
-**モジュール ID:** `antigravity-android` · **バージョン:** `v1.0.1` (`versionCode: 101`)
+**モジュール ID:** `antigravity-android` · **バージョン:** `v1.0.2` (`versionCode: 102`)
 
 **KernelSU / KernelSU Next / Magisk / APatch** 向けの Root モジュールです。Android 起動時に `root` 権限で **Antigravity CLI Remote Control** (`agy remote-control`) を自動起動し、Termux 環境構築、固定ホスト名パッチ、`~/.gemini` の権限・SELinux リアルタイム同期、空スレッド／オフラインインスタンスの自動クリーンアップ、4言語 UI を統合します。
 
@@ -17,8 +17,9 @@
 - **固定デバイスホスト名** (`patch_agy_hostname.py`, `customize.sh`, `service.sh`)
   - Android システムプロパティ（`ro.product.marketname` / モデル名 / デバイス名）から固定ホスト名（`localhost-<device>`）を生成し、`~/.gemini/config/config.json` の `cliRemoteControlHostname` に保存します。
   - `aarch64` Go ELF（`agy` / `agy.va39`）を動的にパッチし、`--remote-control` 実行時にランダムなサフィックスではなく `userSettings.cliRemoteControlHostname` を参照させます。
-- **Termux・glibc 環境の自動セットアップ** (`ensure_antigravity_env.sh`)
-  - 必要な Termux パッケージ（`bash`、`python`、`tmux`、`curl`、`tar`、`util-linux`、`procps`、`coreutils`、`ca-certificates`、`resolv-conf`、`glibc-repo`、`glibc`、さらに `/proc/cpuinfo` に `atomics` がない場合は `qemu-user-aarch64`）を自動導入し、DNS/hosts 設定と [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux) スタンドアロンバイナリの取得・更新を行います。
+- **Termux・公式ネイティブ優先環境の自動セットアップ** (`ensure_antigravity_env.sh`)
+  - 必要な Termux コアパッケージ（`bash`、`python`、`tmux`、`curl`、`tar`、`util-linux`、`procps`、`coreutils`、`ca-certificates`、`resolv-conf`）と DNS/hosts 設定を自動導入します。
+  - 新規導入時は**公式ネイティブ `android_arm64` 単一バイナリ**（SHA-512 検証済み、`~/.local/bin/agy` に配置、**`glibc` 不要**）を優先し、動作可能なネイティブ版がある場合は `glibc-repo` / `glibc` / `qemu-user-aarch64` をスキップします。ネイティブ導入・検証に失敗した場合、既存の `wallentx` ツインバイナリを検出した場合、または `AGY_FORCE_WALLENTX=1` / `/data/adb/antigravity_force_wallentx` 指定時のみ `glibc`（`/proc/cpuinfo` に `atomics` がない場合は `qemu-user-aarch64`）および [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux) へフォールバックします。
 - **権限・SELinux リアルタイム同期と認証トークン監視** (`sync_gemini_perms.py`, `agy_boot_service.sh`)
   - Linux `inotify` とポーリング（`lgetxattr`/`lsetxattr`）で `~/.gemini` および `~/.config/antigravity` を常時監視し、`agy` を root 実行していても通常ユーザーの Termux から `config.json` やログ、トークン情報を読み書きできるようにします。
   - `.ls_csrf_token` などの機密ファイルの権限（`0600`）を保護し、OAuth トークンの変更や失効時にはサービスを自動リロードします。
@@ -53,9 +54,9 @@ Android で初めて Antigravity CLI Remote Control をセットアップする�
 5. 初回パッケージおよびバイナリの取得のため、端末をインターネットに接続した状態にしておきます。
 
 ### ステップ 2：モジュールのダウンロードとフラッシュ
-1. 本リポジトリの [**Releases**](https://github.com/KonAyame774/antigravity-android/releases) ページから **`antigravity-android-v1.0.1.zip`** をダウンロードします。
+1. 本リポジトリの [**Releases**](https://github.com/KonAyame774/antigravity-android/releases) ページから **`antigravity-android-v1.0.2.zip`** をダウンロードします。
 2. **KernelSU / KernelSU Next**、**Magisk**、または **APatch** を開き、「**モジュール**」→「**インストール**」からダウンロードした ZIP を選択します。
-3. インストーラーが Termux パッケージ（`bash`、`python`、`tmux`、`glibc` など）、DNS/hosts 設定、および Antigravity CLI スタンドアロンバイナリを自動導入するまで待ちます。
+3. インストーラーが Termux コアパッケージ（`bash`、`python`、`tmux` など）、DNS/hosts 設定、および公式ネイティブ `android_arm64` Antigravity CLI（必要時は `glibc` + `wallentx` にフォールバック）を自動導入するまで待ちます。
 4. フラッシュ中に音量キーの選択プロンプトが表示されたら（**15 秒以内**）、音量ボタンで選択します：
    - **初心者におすすめ — `音量 +` を押す**：自動起動を有効化し、すぐに `agy remote-control` を起動します。
    - **`音量 -` を押す**：自動起動を無効のまま導入します（`~/.gemini/config/remote_control` が `0` に設定され、あとから `agy-start` でいつでも起動可能）。
@@ -72,7 +73,7 @@ Android で初めて Antigravity CLI Remote Control をセットアップする�
    ```
 3. 画面の案内に従い、ブラウザで Google アカウントにログインして Termux に戻ります。
 4. **手動で `agy remote-control` を実行する必要はありません**：
-   - 認証トークン（`~/.gemini/antigravity-cli/antigravity-oauth-token`）が保存されると、バックグラウンドサービスが数秒以内に自動検知してオンライン化します。
+   - 認証トークン（`~/.gemini/antigravity-cli/antigravity-oauth-token-unified` または `antigravity-oauth-token`）が保存されると、バックグラウンドサービスが数秒以内に自動検知してオンライン化します。
    - ステップ 2 で `音量 -` を選んだ場合は、ログイン完了後に `agy-start` を 1 回実行してください。
 
 ### ステップ 4：接続状態の確認と Web からの接続
@@ -159,7 +160,7 @@ antigravity-android/
 ソースからフラッシュ可能なモジュール ZIP を作成するには：
 
 ```bash
-zip -r antigravity-android-v1.0.1.zip META-INF customize.sh module.prop service.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
+zip -r antigravity-android-v1.0.2.zip META-INF customize.sh module.prop service.sh LICENSE files -x '*/__pycache__/*' '*.pyc'
 ```
 
 ---
@@ -178,7 +179,7 @@ zip -r antigravity-android-v1.0.1.zip META-INF customize.sh module.prop service.
 ## 免責事項
 
 - 本モジュールは **`root` 権限** で動作し、Termux 関連の設定やディレクトリ（`~/.local/bin/`、`~/.bashrc`、`~/.gemini/`、`~/.config/antigravity/`）を変更するとともに、所有者・SELinux ラベルの同期および `aarch64` 版 Antigravity CLI バイナリ（`agy` / `agy.va39`）への動的パッチ適用を行います。
-- [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux) のバイナリ構成に依存しているため、今後の上流アップデートにより動作しなくなる場合があります。
+- 本モジュールはデフォルトで公式ネイティブ `android_arm64` Antigravity CLI を優先導入し、フォールバックとして [`wallentx/antigravity-cli-termux`](https://github.com/wallentx/antigravity-cli-termux) を利用します。今後の上流アップデートにより動作しなくなる場合があります。
 - 本プロジェクトは **現状のまま（AS-IS）・無保証** で提供されます。Root モジュールのフラッシュ前に必ず重要なデータや認証情報をバックアップし、すべて自己責任でご利用ください。
 
 ---

@@ -44,7 +44,7 @@ ui_print "$(agy_msg cust_termux_uid "$TERMUX_UID")"
 agy_i18n_refresh_cache "$TERMUX_HOME" "$TERMUX_UID" "$TERMUX_GID" "$TERMUX_CTX"
 agy_i18n_init "$TERMUX_HOME" 1
 
-# 1. Auto-detect & provision environment (Termux packages, glibc, CA/DNS, LSE/QEMU, wallentx agy)
+# 1. Auto-detect & provision environment (Termux core tools, native android_arm64 agy first, glibc/wallentx fallback)
 ui_print "$(agy_msg cust_check_env)"
 _agy_ui_log() {
     ui_print "  $1"
@@ -625,9 +625,15 @@ else
             fi
         fi
         _has_oauth_token=0
-        if [ -s "$TERMUX_HOME/.gemini/antigravity-cli/antigravity-oauth-token" ] && grep -qE '"(access|refresh)_token"[[:space:]]*:[[:space:]]*"[^"]+' "$TERMUX_HOME/.gemini/antigravity-cli/antigravity-oauth-token" 2>/dev/null; then
-            _has_oauth_token=1
-        else
+        for _tp in \
+            "$TERMUX_HOME/.gemini/antigravity-cli/antigravity-oauth-token-unified" \
+            "$TERMUX_HOME/.gemini/antigravity-cli/antigravity-oauth-token"; do
+            if [ -s "$_tp" ] && grep -qE '"(access|refresh)_token"[[:space:]]*:[[:space:]]*"[^"]+' "$_tp" 2>/dev/null; then
+                _has_oauth_token=1
+                break
+            fi
+        done
+        if [ "$_has_oauth_token" -eq 0 ]; then
             ui_print "$(agy_msg cust_hint_no_token_wait)"
         fi
         echo "[$(date '+%Y-%m-%d %H:%M:%S')] [customize] User opted to start Remote Control during module install." >> "$TERMUX_HOME/.gemini/antigravity-cli/boot.log" 2>/dev/null || true
@@ -684,7 +690,7 @@ fi
 
 _mod_ver=$(sed -n 's/^version=//p' "$MODPATH/module.prop" 2>/dev/null | head -n 1 | tr -d '\r\n')
 ui_print "****************************************"
-ui_print "$(agy_msg cust_done_title "${_mod_ver:-v1.0.1}")"
+ui_print "$(agy_msg cust_done_title "${_mod_ver:-v1.0.2}")"
 if _is_rc_disabled_now; then
     ui_print "$(agy_msg cust_done_sub_disabled)"
     ui_print "$(agy_msg cust_done_sub_disabled_hint)"
